@@ -221,16 +221,16 @@ cargo run --release
 ## Elo Rating Match
 
 The **Estimate engine Elo** workflow can be started manually from the repository's
-Actions tab. Choose 200–500 games; the match uses Stockfish 19 at 5 seconds plus
-0.05 seconds per move, alternates colors, and starts each game from a randomized
-12-ply opening. The workflow summary reports the score, Elo difference versus
-Stockfish, and an approximate 95% interval. It also uploads the PGN and JSON
-results as artifacts. Games run concurrently based on the runner's available
-CPU cores, with one search thread per engine.
+Actions tab. Choose Stockfish 11 or 19 and 200–2500 games; matches use 5 seconds
+plus 0.05 seconds per move, alternate colors, and start from randomized 12-ply
+openings. The job has a six-hour limit. The workflow summary reports score, Elo
+difference versus the selected Stockfish version, and an approximate 95% interval.
+It also uploads the PGN and JSON results as artifacts. Games run concurrently
+based on the runner's available CPU cores, with one search thread per engine.
 
-The absolute Elo estimate uses a configurable Stockfish 19 reference rating,
-defaulting to 3600. The score and Elo difference are the direct match result;
-absolute Elo depends on the selected reference and rating pool.
+The absolute Elo estimate uses a configurable reference rating for the selected
+Stockfish version (default 3600). The score and Elo difference are the direct
+match result; absolute Elo depends on the selected reference and rating pool.
 
 ## Compatibility
 

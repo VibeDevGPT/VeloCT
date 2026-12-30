@@ -4,12 +4,20 @@ on:
   workflow_dispatch:
     inputs:
       games:
-        description: Number of games (200-500)
+        description: Number of games (200-2500; 2500 targets the six-hour limit)
         type: number
-        default: 200
+        default: 2500
+        required: true
+      stockfish_version:
+        description: Stockfish version to play against
+        type: choice
+        options:
+          - "11"
+          - "19"
+        default: "19"
         required: true
       stockfish_elo:
-        description: Reference Elo assigned to Stockfish 19 for the absolute estimate
+        description: Reference Elo assigned to the selected Stockfish version
         type: number
         default: 3600
         required: true
@@ -38,15 +46,19 @@ jobs:
       - name: Validate tournament inputs
         env:
           GAMES: ${{ inputs.games }}
+          STOCKFISH_VERSION: ${{ inputs.stockfish_version }}
           STOCKFISH_ELO: ${{ inputs.stockfish_elo }}
         run: |
           python - <<'PY'
           import os
 
           games = int(os.environ["GAMES"])
+          version = os.environ["STOCKFISH_VERSION"]
           stockfish_elo = float(os.environ["STOCKFISH_ELO"])
-          if not 200 <= games <= 500:
-              raise SystemExit("games must be between 200 and 500")
+          if not 200 <= games <= 2500:
+              raise SystemExit("games must be between 200 and 2500")
+          if version not in {"11", "19"}:
+              raise SystemExit("stockfish_version must be 11 or 19")
           if not 2500 <= stockfish_elo <= 4000:
               raise SystemExit("stockfish_elo must be between 2500 and 4000")
           PY
@@ -58,6 +70,7 @@ jobs:
         run: cargo build --release --bin veloct
 
       - name: Download Stockfish 19
+        if: inputs.stockfish_version == '19'
         run: |
           set -euo pipefail
           archive="$RUNNER_TEMP/stockfish-19.tar.gz"
@@ -73,9 +86,27 @@ jobs:
           grep -q '^id name Stockfish 19' "$RUNNER_TEMP/stockfish-uci.txt"
           echo "STOCKFISH_BIN=$stockfish" >> "$GITHUB_ENV"
 
+      - name: Build Stockfish 11
+        if: inputs.stockfish_version == '11'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source_dir="$RUNNER_TEMP/stockfish-11"
+          mkdir -p "$source_dir"
+          gh api repos/official-stockfish/Stockfish/tarball/sf_11 > "$RUNNER_TEMP/stockfish-11.tar.gz"
+          tar -xzf "$RUNNER_TEMP/stockfish-11.tar.gz" -C "$source_dir" --strip-components=1
+          make -C "$source_dir/src" -j2 build ARCH=x86-64
+          stockfish="$source_dir/src/stockfish"
+          test -x "$stockfish"
+          printf 'uci\nquit\n' | "$stockfish" | tee "$RUNNER_TEMP/stockfish-uci.txt"
+          grep -q '^id name Stockfish 11' "$RUNNER_TEMP/stockfish-uci.txt"
+          echo "STOCKFISH_BIN=$stockfish" >> "$GITHUB_ENV"
+
       - name: Play rating match
         env:
           GAMES: ${{ inputs.games }}
+          STOCKFISH_VERSION: ${{ inputs.stockfish_version }}
           STOCKFISH_ELO: ${{ inputs.stockfish_elo }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
@@ -84,6 +115,7 @@ jobs:
             --engine target/release/veloct \
             --stockfish "$STOCKFISH_BIN" \
             --games "$GAMES" \
+            --opponent-name "Stockfish $STOCKFISH_VERSION" \
             --stockfish-elo "$STOCKFISH_ELO" \
             --seed "$((GITHUB_RUN_ID + GITHUB_RUN_ATTEMPT))" \
             --output-dir results \
@@ -93,7 +125,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: veloct-rating-${{ inputs.games }}-games
+          name: veloct-vs-sf${{ inputs.stockfish_version }}-${{ inputs.games }}-games
           path: results/
           if-no-files-found: warn
           retention-days: 90

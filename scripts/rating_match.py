@@ -39,13 +39,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--stockfish", type=Path, required=True)
     parser.add_argument("--games", type=int, required=True)
+    parser.add_argument("--opponent-name", default="Stockfish 19")
     parser.add_argument("--stockfish-elo", type=float, required=True)
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--summary", type=Path)
     args = parser.parse_args()
-    if not 1 <= args.games <= 500:
-        parser.error("games must be between 1 and 500")
+    if not 1 <= args.games <= 2500:
+        parser.error("games must be between 1 and 2500")
     if not 2500 <= args.stockfish_elo <= 4000:
         parser.error("stockfish-elo must be between 2500 and 4000")
     if not args.engine.is_file() or not os.access(args.engine, os.X_OK):
@@ -65,19 +66,20 @@ def play_game(
     index: int,
     bot_path: Path,
     stockfish_path: Path,
+    opponent_name: str,
     seed: int,
 ) -> tuple[int, chess.pgn.Game, str, float]:
     rng = random.Random(seed + index)
     game = chess.pgn.Game()
-    game.headers["Event"] = "VeloCT vs Stockfish 19"
+    game.headers["Event"] = f"VeloCT vs {opponent_name}"
     game.headers["Site"] = "GitHub Actions"
     game.headers["Round"] = str(index + 1)
     game.headers["TimeControl"] = "300+0.05"
 
     bot_is_white = index % 2 == 0
     bot_color = chess.WHITE if bot_is_white else chess.BLACK
-    game.headers["White"] = "VeloCT" if bot_is_white else "Stockfish 19"
-    game.headers["Black"] = "Stockfish 19" if bot_is_white else "VeloCT"
+    game.headers["White"] = "VeloCT" if bot_is_white else opponent_name
+    game.headers["Black"] = opponent_name if bot_is_white else "VeloCT"
 
     board = game.board()
     node = game
@@ -180,7 +182,14 @@ def main() -> None:
     games: list[tuple[int, chess.pgn.Game, str, float]] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
         futures = [
-            pool.submit(play_game, i, args.engine, args.stockfish, args.seed)
+            pool.submit(
+                play_game,
+                i,
+                args.engine,
+                args.stockfish,
+                args.opponent_name,
+                args.seed,
+            )
             for i in range(args.games)
         ]
         for future in concurrent.futures.as_completed(futures):
@@ -208,7 +217,7 @@ def main() -> None:
 
     report = {
         "bot": "VeloCT",
-        "opponent": "Stockfish 19",
+        "opponent": args.opponent_name,
         "games": len(games),
         "time_control": "5 seconds + 0.05 seconds per move",
         "wins": wins,
@@ -234,11 +243,11 @@ def main() -> None:
         f"- **Games:** {len(games)} ({wins} wins, {draws} draws, {losses} losses)\n"
         "- **Time control:** 5s + 0.05s increment\n"
         f"- **Score:** {rating['score_fraction']:.1%}\n"
-        f"- **Elo difference vs Stockfish 19:** {rating['elo_difference_vs_stockfish']:+.0f}\n"
+        f"- **Elo difference vs {args.opponent_name}:** {rating['elo_difference_vs_stockfish']:+.0f}\n"
         f"- **Estimated Elo:** {rating['estimated_elo']:.0f} "
         f"(95% approximate interval {rating['estimated_elo_ci95_low']:.0f}–"
         f"{rating['estimated_elo_ci95_high']:.0f})\n\n"
-        f"Absolute Elo assumes Stockfish 19 is **{args.stockfish_elo:.0f} Elo**; "
+        f"Absolute Elo assumes {args.opponent_name} is **{args.stockfish_elo:.0f} Elo**; "
         "change the workflow input to use a different reference. The score and Elo "
         "difference are the direct match result. Openings use 12 randomized legal plies. "
         "PGN and JSON results are attached as workflow artifacts.\n"
