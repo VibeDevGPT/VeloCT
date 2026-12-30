@@ -62,6 +62,13 @@ pub fn compiler_info() -> String {
 static HITS: [AtomicI64; 2] = [AtomicI64::new(0), AtomicI64::new(0)];
 static MEANS: [AtomicI64; 2] = [AtomicI64::new(0), AtomicI64::new(0)];
 
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen::prelude::wasm_bindgen(js_namespace = globalThis, js_name = __veloct_output)]
+    fn wasm_engine_output(line: &str);
+}
+
 pub fn dbg_hit_on(b: bool) {
     HITS[0].fetch_add(1, Ordering::Relaxed);
     if b {
@@ -97,6 +104,11 @@ static IO_MUTEX: Mutex<()> = Mutex::new(());
 
 pub fn sync_println(s: &str) {
     let _guard = IO_MUTEX.lock().unwrap();
+    #[cfg(target_arch = "wasm32")]
+    {
+        wasm_engine_output(s);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
     println!("{}", s);
 }
 

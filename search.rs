@@ -1588,6 +1588,15 @@ fn check_time(th: &mut Thread) {
         if tick - LAST_INFO_TIME >= 1000 {
             LAST_INFO_TIME = tick;
             dbg_print();
+            #[cfg(target_arch = "wasm32")]
+            if th.root_depth > 0 && !th.root_moves.is_empty() && th as *mut Thread == THREADS.main() {
+                sync_println(&pv_info(
+                    &th.root_pos,
+                    th.root_depth,
+                    -VALUE_INFINITE,
+                    VALUE_INFINITE,
+                ));
+            }
         }
 
         if th.ponder.load(Ordering::Relaxed) {
