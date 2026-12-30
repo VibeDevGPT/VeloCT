@@ -20,8 +20,18 @@ BASE_TIME = 5.0
 INCREMENT = 0.05
 OPENING_PLIES = 12
 MAX_PLIES = 300
-WORKERS = 2
 SCORE_TO_ELO = 400 / math.log(10)
+
+
+def available_cpu_cores() -> int:
+    try:
+        return max(1, len(os.sched_getaffinity(0)))
+    except (AttributeError, OSError):
+        return max(1, os.cpu_count() or 1)
+
+
+CPU_CORES = available_cpu_cores()
+WORKERS = max(1, CPU_CORES // 2)
 
 
 def parse_args() -> argparse.Namespace:
@@ -161,6 +171,11 @@ def rating_estimate(scores: list[float], stockfish_elo: float) -> dict[str, floa
 def main() -> None:
     args = parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    print(
+        f"Running {WORKERS} games concurrently across {CPU_CORES} available CPU cores "
+        "(one search thread per engine)",
+        flush=True,
+    )
 
     games: list[tuple[int, chess.pgn.Game, str, float]] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
