@@ -209,6 +209,19 @@ Run VeloCT directly from Cargo:
 cargo run --release
 ```
 
+## Elo Rating Match
+
+The **Estimate engine Elo** workflow can be started manually from the repository's
+Actions tab. Choose 200–500 games; the match uses Stockfish 19 at 5 seconds plus
+0.05 seconds per move, alternates colors, and starts each game from a randomized
+12-ply opening. The workflow summary reports the score, Elo difference versus
+Stockfish, and an approximate 95% interval. It also uploads the PGN and JSON
+results as artifacts.
+
+The absolute Elo estimate uses a configurable Stockfish 19 reference rating,
+defaulting to 3600. The score and Elo difference are the direct match result;
+absolute Elo depends on the selected reference and rating pool.
+
 ## Compatibility
 
 VeloCT communicates through stdin/stdout using the Universal Chess Interface protocol and can be loaded by UCI-compatible chess GUIs and tournament runners. GUI-specific configuration is not included.

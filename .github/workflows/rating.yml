@@ -1,0 +1,94 @@
+name: Estimate engine Elo
+
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: Number of games (200-500)
+        type: number
+        default: 200
+        required: true
+      stockfish_elo:
+        description: Reference Elo assigned to Stockfish 19 for the absolute estimate
+        type: number
+        default: 3600
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  rating:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate tournament inputs
+        env:
+          GAMES: ${{ inputs.games }}
+          STOCKFISH_ELO: ${{ inputs.stockfish_elo }}
+        run: |
+          python - <<'PY'
+          import os
+
+          games = int(os.environ["GAMES"])
+          stockfish_elo = float(os.environ["STOCKFISH_ELO"])
+          if not 200 <= games <= 500:
+              raise SystemExit("games must be between 200 and 500")
+          if not 2500 <= stockfish_elo <= 4000:
+              raise SystemExit("stockfish_elo must be between 2500 and 4000")
+          PY
+
+      - name: Install tournament runner
+        run: python -m pip install --disable-pip-version-check -r requirements-rating.txt
+
+      - name: Build VeloCT
+        run: cargo build --release --bin veloct
+
+      - name: Download Stockfish 19
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/stockfish-19.tar.gz"
+          install_dir="$RUNNER_TEMP/stockfish-19"
+          mkdir -p "$install_dir"
+          curl --fail --location --retry 3 \
+            https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz \
+            --output "$archive"
+          tar -xzf "$archive" -C "$install_dir"
+          stockfish="$(find "$install_dir" -type f -name 'stockfish*' -executable -print -quit)"
+          test -n "$stockfish"
+          printf 'uci\nquit\n' | "$stockfish" | tee "$RUNNER_TEMP/stockfish-uci.txt"
+          grep -q '^id name Stockfish 19' "$RUNNER_TEMP/stockfish-uci.txt"
+          echo "STOCKFISH_BIN=$stockfish" >> "$GITHUB_ENV"
+
+      - name: Play rating match
+        env:
+          GAMES: ${{ inputs.games }}
+          STOCKFISH_ELO: ${{ inputs.stockfish_elo }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          python scripts/rating_match.py \
+            --engine target/release/veloct \
+            --stockfish "$STOCKFISH_BIN" \
+            --games "$GAMES" \
+            --stockfish-elo "$STOCKFISH_ELO" \
+            --seed "$((GITHUB_RUN_ID + GITHUB_RUN_ATTEMPT))" \
+            --output-dir results \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload game record and rating report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: veloct-rating-${{ inputs.games }}-games
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
