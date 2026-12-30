@@ -12,6 +12,7 @@ VeloCT is a UCI-compatible chess engine written in Rust. It implements legal che
 | Time control | Bot | Opponent | Games (W-D-L) | Score | Elo difference (±95% error) |
 | --- | --- | --- | ---: | ---: | ---: |
 | 5s + 0.05s | VeloCT | Stockfish 19 | 200 (37-19-144) | 23.25% | **−206 ±57** |
+| 5s + 0.05s | VeloCT | Stockfish 11 | 2500 (666-629-1205) | 39.22% | **−76 ±14** |
 
 Estimated rating: **3394 Elo** (approximate 95% interval: 3337–3451), assuming
 Stockfish 19 is 3600 Elo. [Run details and artifacts](https://github.com/VibeDevGPT/VeloCT/actions/runs/52764205695).
