@@ -1,0 +1,48 @@
+name: Update README rating table
+
+on:
+  workflow_run:
+    workflows: ["Estimate engine Elo"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  update-rating-table:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Download rating report
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ github.event.workflow_run.id }}
+          path: rating-results
+          github-token: ${{ github.token }}
+
+      - name: Update Elo table
+        run: |
+          set -euo pipefail
+          report="$(find rating-results -type f -name rating.json -print -quit)"
+          test -n "$report"
+          python scripts/update_rating_readme.py "$report" README.md
+
+      - name: Commit rating table
+        run: |
+          if git diff --quiet -- README.md; then
+            echo "README rating table already contains this result"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "Update README rating table"
+          git push origin main
