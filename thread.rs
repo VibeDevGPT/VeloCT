@@ -91,6 +91,8 @@ impl Thread {
             ponder: AtomicBool::new(false),
         });
 
+        #[cfg(not(target_arch = "wasm32"))]
+        {
         let ptr = (&mut *th as *mut Thread) as usize;
         let handle = std::thread::Builder::new()
             .stack_size(8 * 1024 * 1024)
@@ -101,6 +103,7 @@ impl Thread {
             .unwrap();
         th.handle = Some(handle);
         th.wait_for_search_finished();
+        }
         th
     }
 
@@ -141,16 +144,31 @@ impl Thread {
         }
     }
 
-    pub fn start_searching(&self) {
+    pub fn start_searching(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            search::main_thread_search(self);
+            return;
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
         let mut st = self.sync.lock().unwrap();
         st.searching = true;
         self.cv.notify_one();
+        }
     }
 
     pub fn wait_for_search_finished(&self) {
+        #[cfg(target_arch = "wasm32")]
+        return;
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
         let mut st = self.sync.lock().unwrap();
         while st.searching {
             st = self.cv.wait(st).unwrap();
+        }
         }
     }
 
@@ -214,6 +232,9 @@ impl ThreadPool {
             }
             self.threads.clear();
         }
+
+        #[cfg(target_arch = "wasm32")]
+        let requested = requested.min(1);
 
         if requested > 0 {
             self.threads.push(Thread::new(0, true));

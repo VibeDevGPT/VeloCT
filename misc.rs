@@ -1,5 +1,6 @@
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Mutex, OnceLock};
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
 
 use crate::types::*;
@@ -8,12 +9,28 @@ const VERSION: &str = "1.0";
 
 pub type TimePoint = i64;
 
+#[cfg(not(target_arch = "wasm32"))]
 static START_TIME: OnceLock<Instant> = OnceLock::new();
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen::prelude::wasm_bindgen(js_namespace = Date, js_name = now)]
+    fn js_date_now() -> f64;
+}
 
 #[inline]
 pub fn now() -> TimePoint {
+    #[cfg(target_arch = "wasm32")]
+    {
+        return js_date_now() as TimePoint;
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    {
     let start = START_TIME.get_or_init(Instant::now);
     start.elapsed().as_millis() as TimePoint
+    }
 }
 
 pub fn engine_info(to_uci: bool) -> String {

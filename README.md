@@ -56,6 +56,16 @@ cargo build --profile fast
 
 The `fast` profile uses level-3 optimization with thinner parallel build settings.
 
+## WebAssembly
+
+Build the browser package with:
+
+```bash
+wasm-pack build --target web --release
+```
+
+The package exports `engine_info()` and `analyze(fen, moves, depth)`. `fen` is either `startpos` or a FEN string, `moves` is a space-separated UCI move history, and depth must be between 1 and 32. `analyze` returns JSON containing the best move, score, principal variation, nodes, NPS, depth, and static evaluation. WASM searches use one thread; call the synchronous search from a Web Worker to keep the browser UI responsive.
+
 ## Running
 
 Start VeloCT:
