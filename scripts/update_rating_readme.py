@@ -7,7 +7,10 @@ import json
 import sys
 from pathlib import Path
 
-HEADER = "| Time control | Bot | Opponent | Games (W-D-L) | Score | Elo difference (±95% error) |"
+HEADER = (
+    "| Time control | Bot | Opponent | Games (W-D-L) | Score | "
+    "Elo difference (±95%) | Estimated Elo (±95%; SF reference) |"
+)
 
 
 def main() -> None:
@@ -31,11 +34,19 @@ def main() -> None:
     difference_text = f"+{difference}" if difference > 0 else f"−{abs(difference)}"
     interval = report["estimated_elo_ci95"]
     error = round((float(interval[1]) - float(interval[0])) / 2)
+    estimated_elo = round(float(report["estimated_elo"]))
+    reference_elo = round(float(report["stockfish_reference_elo"]))
+    opponent_cell = (
+        f"[{opponent}]({report['run_url']})"
+        if report.get("run_url")
+        else opponent
+    )
     row = (
-        f"| 5s + 0.05s | VeloCT | {opponent} | "
+        f"| 5s + 0.05s | VeloCT | {opponent_cell} | "
         f"{games} ({wins}-{draws}-{losses}) | "
         f"{float(report['score_fraction']):.2%} | "
-        f"**{difference_text} ±{error}** |"
+        f"**{difference_text} ±{error}** | "
+        f"**{estimated_elo} ±{error}** ({reference_elo}) |"
     )
 
     lines = readme_path.read_text(encoding="utf-8").splitlines()
@@ -52,7 +63,7 @@ def main() -> None:
         (
             index
             for index in range(header_index + 2, table_end)
-            if f"| {opponent} |" in lines[index]
+            if opponent in lines[index].split("|")[3]
         ),
         None,
     )

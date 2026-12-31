@@ -9,13 +9,13 @@ VeloCT is a UCI-compatible chess engine written in Rust. It implements legal che
 
 ## Elo Rating
 
-| Time control | Bot | Opponent | Games (W-D-L) | Score | Elo difference (±95% error) |
-| --- | --- | --- | ---: | ---: | ---: |
-| 5s + 0.05s | VeloCT | Stockfish 19 | 2500 (439-378-1683) | 25.12% | **−190 ±16** |
-| 5s + 0.05s | VeloCT | Stockfish 11 | 2500 (666-629-1205) | 39.22% | **−76 ±14** |
+| Time control | Bot | Opponent | Games (W-D-L) | Score | Elo difference (±95%) | Estimated Elo (±95%; SF reference) |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 5s + 0.05s | VeloCT | [Stockfish 19](https://github.com/VibeDevGPT/VeloCT/actions/runs/52770834121) | 2500 (439-378-1683) | 25.12% | **−190 ±16** | **3410 ±16** (3600) |
+| 5s + 0.05s | VeloCT | [Stockfish 11](https://github.com/VibeDevGPT/VeloCT/actions/runs/52770223981) | 2500 (666-629-1205) | 39.22% | **−76 ±14** | **3424 ±14** (3500) |
 
-Estimated rating: **3394 Elo** (approximate 95% interval: 3337–3451), assuming
-Stockfish 19 is 3600 Elo. [Run details and artifacts](https://github.com/VibeDevGPT/VeloCT/actions/runs/52764205695).
+Absolute Elo estimates use the Stockfish reference ratings shown; Elo differences
+and scores are the direct 2500-game match results.
 
 ## Features
 

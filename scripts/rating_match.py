@@ -218,6 +218,15 @@ def main() -> None:
     report = {
         "bot": "VeloCT",
         "opponent": args.opponent_name,
+        "run_url": (
+            f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
+            f"/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+            if all(
+                os.environ.get(key)
+                for key in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID")
+            )
+            else None
+        ),
         "games": len(games),
         "time_control": "5 seconds + 0.05 seconds per move",
         "wins": wins,
